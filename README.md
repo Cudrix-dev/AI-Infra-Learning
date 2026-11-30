@@ -31,6 +31,7 @@ Day numbers and directories are fixed; when an objective is covered by earlier w
 | 13 | Complete. Personal runs `manual_20261121T082746Z_ref` (5 layouts) and `manual_20261121T082746Z_mine` (3 layouts) passed. The learner's mapper matched Megatron across 9 layouts. The runs reproduced single-GPU loss, the derived communication counts, and 1F1B order. Measured notes and TP/PP trace annotations are complete. The profiler stall follow-up verified the GC fix and used Nsight Systems to identify slow NCCL watchdog scans. | [guide](day13/GUIDE.md), [measured notes](day13/notes.md), [profiler follow-up](day13/GUIDE.md#appendix-c-the-host-stall-found-and-fixed-assistant-run-2026-11-22-measured) |
 | 14 | Complete. Personal runs `day14_20261127T023509Z_ref` and `day14_20261127T023509Z_mine` (4 × A100-SXM4-40GB, NV12) passed every required stage and exited 0. My `my_moe.py` passed all 29 local checks and the NCCL dispatch check. Its one-GPU baseline had the same digest as the reference's. At EP=4 it matched the one-GPU baseline in all four routing cases (worst rel 6.13e-7; reference 5.93e-7). All five negative controls behaved as predicted. Skew reproduced: large all-to-one took 3.28× / 3.42× the balanced EP=4 step. The optional EP=2 × EDP=2 parity, local-aux and aux-training stages passed with the reference. My EP=2 × EDP=2 parity passed only in an assistant CPU (gloo) check. The runner now passes `--impl` to those stages. Notes are filled with measured results, the Megatron map and explanations. | [guide](day14/GUIDE.md), [measured notes](day14/notes.md), [GPU reruns](day14/GUIDE.md#appendix-c-gpu-reruns-2026-11-27) |
 | 15 | Complete. Personal runs `day15_20261128T123501Z_ref` and `day15_20261128T125243Z_mine` (1 × A100-SXM4-40GB, 15.36-CPU quota) passed all 27 core stages and exited 0. My `my_rl.py` (GAE, PPO surrogate, pipelined driver) passed 6 unit checks with 4 controls detected, and its four CartPole learning runs ended with the same final weight digests as `ref`. A first `mine` run computed GAE in float32 and missed the return target on seed 2 (142.6 < 150): a different training run caused by the rounding difference, not a bug. Sync vs async took 187.8 vs 119.3 ms per iteration (1.57×). Async had lag `{0: 2, 1: 44}`, and every fragment matched its published digest. Exp 3 scaling, the RLlib comparison and the Block 3 map are in the notes. The P1–P9 and Exp 3 predictions were reconstructed after the run, and the optional full-mode stages exist only as [pre-test]. | [guide](day15/GUIDE.md), [measured notes](day15/notes.md), [personal runs](day15/GUIDE.md#appendix-c-personal-server-runs-2026-11-28) |
+| 16 | Complete. Personal runs `day16_20261130T122642Z_ref` and `day16_20261130T122642Z_mine` (2 × A100-SXM4-40GB, NV12) passed all 16 core stages and exited 0. My `my_sync.py` (loader, streamed gather, bucket pack/unpack, update protocol) passed all 24 `check_layout` checks, and its check and verdict lines match the reference. After a clean sync every engine digest matched (51/51) and the tie held. At size L, NCCL took 149.4 ms end to end, IPC 142.4 and pinned shm 442.5, with the FP32 gather about 61 % of the NCCL time. Bucketing made size M 3.18× (NCCL) and 3.98× (IPC) faster than per-tensor sends. All five negative controls were detected in both step regimes; with a 1e-5 step the greedy check alone missed three of them. The Stop 4 note was corrected after review: vLLM skips the tied head as an alias rather than writing it twice. The P1–P12 predictions were reconstructed after the run, and the optional full-mode stages exist only as [pre-test]. | [guide](day16/GUIDE.md), [measured notes](day16/notes.md), [personal runs](day16/GUIDE.md#appendix-c-personal-server-runs-2026-11-30-measured) |
 
 The day freed by Day 5 is schedule slack for Days 7–8; it is not refilled with new exercises.
 
@@ -223,13 +224,62 @@ Environments: CartPole-v1 for the learning sanity check and Exp 2. A synthetic e
 - RLlib's own timers are EMAs (coefficient 0.01), so a short run reports mostly its first iteration. The comparison uses raw wrapped call times next to them.
 - A timing in an async iteration includes waiting. `transfer` there contains queueing behind the busy learner.
 
+### Day 16 brief: training → rollout weight sync, a 2-GPU FSDP2 trainer → a separate inference process
+
+**Goal.** Move a trainer's new weights into a running inference engine correctly and measure each phase. The trainer is sharded (FSDP2, 2 ranks), keeps FP32 master weights in a training layout, and the engine is a separate BF16 process with a fused layout, a KV/prefix cache and requests in flight. Day 15 moved a 36 KB policy through Ray's object store; today one sync moves 45 MiB to 2.2 GiB. The day teaches what an RL system's "publish weights" step really is: gather, convert, transfer, swap atomically, and prove it with a test that has power. vLLM serving (continuous batching, TTFT) is Day 17; `response_mask` and the verl update trace are Day 18.
+
+**Components** (written 2026-11-28: [GUIDE](day16/GUIDE.md), [notes](day16/notes.md), [experiments/day16_weight_sync](experiments/day16_weight_sync/README.md)):
+
+| Piece | Where it runs | What it does |
+| --- | --- | --- |
+| Trainer | `torchrun --nproc_per_node 2`, FSDP2 `fully_shard` per block + root | `TrainerLM` (Llama-style: RMSNorm, RoPE, GQA, SwiGLU, tied embedding; separate q/k/v and gate/up, FP32 + AdamW, BF16 autocast). Streams full tensors out of the `Shard(0)` DTensors bucket by bucket, casts to BF16 on rank 0 |
+| Engine | a third process spawned by rank 0 (`cuda:1`, or `cuda:0` for `ipc_same`) | `InferLM` (BF16, fused `qkv_proj` / `gate_up_proj`, KV cache, prefix cache), greedy decode, a state machine running → paused → updating, a weight version on every token |
+| Transports | trainer rank 0 → engine | `shm_pageable`, `shm_pinned` (host bucket in `/dev/shm`), `ipc` / `ipc_same` (CUDA IPC handle of the trainer's GPU bucket, opened once), `nccl` (a 2-rank `ProcessGroupNCCL` of its own, one broadcast per 256 MiB bucket) |
+| Model sizes | — | S 23.6 M, M 190 M, L 1.15 B parameters (45 / 360 / 2,189 MiB in BF16) |
+
+No vLLM install: vLLM v0.33.0, verl v0.9.1 and OpenRLHF v0.11.2 are shallow source clones for Block 3, pinned by commit. torch 2.14.1+cu130 is the image's wheel.
+
+**Required checks** (all run by `run_server_once.sh --core`):
+
+1. **Gather (Exp 1, size L):** placements per rank, the keys of `named_parameters` / `state_dict` / `get_model_state_dict(full_state_dict, cpu_offload)` per rank and the tie; `full_tensor()` = `redistribute(Replicate)` = cat of shards; peak GPU memory and time of whole-GPU, whole-CPU, per-tensor, per-bucket and per-unit gathers.
+2. **Layout and protocol (`check_layout.py`, one GPU):** the converter reproduces the trainer's logits (FP32 to 1e-4, BF16 within tolerance), covers every engine tensor once, keeps the tie, loads in place, raises on a shape error; bucket pack/unpack with mixed dtypes and 256 B alignment; the update protocol's RPC order, refusals, version and cache reset; KV-cache decode vs no-cache recompute.
+3. **Transports (Exp 2):** host copies pageable vs pinned vs registered shm, CUDA IPC open/read/lifetime on the same and the peer GPU, NCCL broadcast vs size and many-small vs one-large; then 5 transports × 3 sizes with the phase table (pause, gather, cast, pack, d2h, h2d, nccl, load, wait, reset, finish, e2e) and a digest check after every timed sync; per-tensor vs bucketed at size M.
+4. **Semantics (Exp 3):** pretrain the S model on a toy Markov language so greedy outputs are long and prompt-dependent, fine-tune v0 → v1, check **power** (engine v0 differs from trainer v1 before the sync), then after the sync: SHA-256 digest of every engine tensor vs an independent reference conversion, the tie, coverage, versions, prefix-cache state, greedy output on cached and fresh prompts (divergence allowed only at FP32 near-ties, margin < 0.25), teacher-forced log-prob gap. Over NCCL, pinned shm and IPC.
+5. **Negative controls:** `one_rank_shard`, `qkv_order`, `transpose`, `missing_tie`, `skip_cache_reset` must each be caught, at lr 1e-3 × 16 steps and again at an RL-sized step (lr 1e-5 × 1, Exp 3b), with a record of which ones the greedy check alone misses.
+6. **In-flight requests (Exp 4):** pause modes wait / abort / keep with 8 requests mid-decode: versions per token, pause time, wasted tokens, kept vs fresh prefill.
+7. **Placement and memory (Exp 5):** the measured budget of every process (torch allocator and `nvidia-smi`), colocated vs split placement, lockstep vs free-running trainer ranks, sleep levels 1 and 2 with their wake cost.
+
+**Optional:** bucket sizes 16 / 64 / 1,024 MiB; the semantic run with pause mode `keep` for the main sync; Block 3 Stop 7 (OpenRLHF). Reading only: vLLM's `update_weights` path end to end, the CuMem sleep allocator, multi-engine broadcast, engine-side TP, pipelined transfer.
+
+**Completion.** `run_server_once.sh --impl mine --core` passes with `CORE_SUCCESS.txt`. Notes §2–§9 are filled from the logs and Block 3 with labels, including the P5 transport errors, the control × check matrix in both regimes and the measured memory budget.
+
+**Files.** `day16/GUIDE.md`, `day16/notes.md`, `day16/assets/make_figures.py`; `experiments/day16_weight_sync/`: `d16_model.py`, `d16_common.py`, `engine.py`, `transports.py`, `sync_ref.py`, `my_sync.py` (TODO 1–4), `d16_controls.py`, `sync_main.py`, `check_layout.py`, `transport_bench.py`, `gather_probe.py`, `summarize.py`, `find_symbols.py`, `setup_sources.sh`, `run_server_once.sh`, `download_results.ps1`. Day 07's `fsdp_setup.py` is reused unchanged.
+
+**Block 3 stops** (line numbers checked by `find_symbols.py`):
+
+1. torch DCP: `get_model_state_dict`, `ranks_only` with `cpu_offload`, `DTensor.full_tensor`.
+2. verl's per-tensor FSDP gather for the rollout.
+3. torch CUDA IPC: `reduce_tensor`, the ref counter, `rebuild_cuda_tensor`, `ipc_collect`.
+4. vLLM's Llama loader: stacked parameters, `QKVParallelLinear.weight_loader`, the tied head.
+5. vLLM's weight-update RPCs, `pause_generation` modes, `reset_prefix_cache`, sleep / wake, weight versions.
+6. verl's checkpoint engine and bucketed IPC transfer.
+7. Optional: OpenRLHF's per-tensor broadcast and IPC update.
+
+**Risks.**
+
+- "Same greedy output" proves nothing if v0 and v1 already agree, and after an RL-sized step they nearly do. The power check and the digest carry the proof; the greedy check is a consequence.
+- BF16 near-ties flip tokens even with identical weights, so an exact-match test fails on a correct sync. The margin rule needs the trainer's FP32 logits at the divergence.
+- The engine shares `cuda:1` with trainer rank 1: memory numbers need `nvidia-smi` per process (host PIDs inside the container) as well as each allocator. A peer-GPU IPC open adds a CUDA context on the producer's GPU.
+- NCCL group teardown and the TCPStore rendezvous between a torchrun job and a non-torchrun process hang if done on one end only.
+- Timings are compared within one host. The cgroup CPU quota and `nvidia-smi topo -m` are recorded with every run.
+
 ### Days 16–20: LLM RL pipeline, capstone and report
 
 Move weights from a sharded trainer to an inference engine, understand rollout scheduling, trace one verl update, and finish with a distributed PPO backend.
 
 | Day | Topic | Build | Done when |
 | --- | --- | --- | --- |
-| 16 | Training → rollout weight sync | Gather FSDP2 shards, load into a separate inference process | Same greedy output before and after sync; each phase timed |
+| 16 | Training → rollout weight sync | Gather FSDP2 shards (2-GPU trainer), convert the layout (fused QKV / gate-up, BF16, tied head), load into a separate inference process over host memory, CUDA IPC and NCCL (see the Day 16 brief) | After the sync the engine's greedy output equals the trainer's (outside BF16 near-ties), on outputs that differed before it; every engine tensor's digest matches; five negative controls caught; each phase timed |
 | 17 | vLLM as the rollout backend | CPU continuous-batching scheduler; serve a small model in vLLM; read how decode CUDA Graphs handle changing batch sizes (deferred from Day 5) | Tokens/s vs concurrency; TTFT measured |
 | 18 | verl + LLM RL semantics | Token-level PPO loss with `response_mask` | Padding changes neither loss nor grads; one verl update traced |
 | 19 | Capstone: distributed PPO backend | Single-GPU and DDP backends for my PPO | 1-GPU vs 2-GPU update parity on a frozen batch |
@@ -289,6 +339,7 @@ Run every script from the project root. Each experiment's README lists its comma
 | Vast.ai dual A100 | 2 × A100-SXM4-40GB, NV12; default NCCL `P2P/CUMEM/read`; EPYC 7532 host, about 30.72 CPU-equivalents of quota and 129 GB offered RAM | All current and upcoming GPU experiments: 1 → 2 GPU training, communication, profiling and correctness checks |
 | Vast.ai 4 × A100 (rented per day) | 4 × A100-SXM4-80GB (Day 13 run) or 40GB (Day 13 stall follow-up, Day 14 pre-test and runs), NV12 between all pairs; topology logged per run | Day 13 Megatron Core `TP=2 × PP=2`; Day 14 `EP=4` and its one-GPU baseline on `cuda:0` of the same host. Stop, do not destroy, after downloading |
 | Vast.ai 1 × A100 (Day 15, rented 2026-11-27) | 1 × A100-PCIE-40GB, driver 595.91.07, no NVLink; 64 visible CPUs (affinity 64) but a cgroup quota of 7.68 CPUs (`cpu.max` `768000 100000`), which Ray 2.60.0 truncates to 7; 377 GB RAM, `/dev/shm` 23 GB, 60 GB overlay disk. Ray 2.60.0 + RLlib + gymnasium 1.2.2 installed into `/venv/main` with torch pinned | Day 15 actor–learner runs: CPU rollout actors + one GPU learner. Record `cpu.max` and the throttling counters with every run. Stop, do not destroy, after downloading. The assistant's pre-tests ran on container 62799402, stopped from inside at 05:24 UTC on 2026-11-27. The personal runs on 2026-11-28 used container 63018167: 1 × A100-SXM4-40GB, driver 595.71.05, 128 visible CPUs, a 15.36-CPU quota (Ray: 15) and `/dev/shm` 31 GB. Rollout, PPO update and end-to-end time each took 1.8–1.9× as long as on the pre-test host |
+| Vast.ai 2 × A100 (Day 16, rented 2026-11-28) | 2 × A100-SXM4-40GB, NV12, both GPUs NUMA 1 (CPU affinity 32-63,96-127), driver 595.71.05; AMD EPYC 7532 (2 sockets), 128 visible CPUs, cgroup quota 30.72 CPUs (`cpu.max` `3071999 100000`); 503 GB RAM, `/dev/shm` 62 GiB, 60 GB overlay disk; torch 2.14.1+cu130; vLLM v0.33.0, verl v0.9.1 and OpenRLHF v0.11.2 as source checkouts in `/workspace/src` (not installed) | Day 16 weight sync: a 2-rank FSDP2 trainer plus a third engine process sharing `cuda:1`. The assistant's pre-tests ran on container 63028731 (`ssh8.vast.ai:28583`, about 1.72 USD/h) and the stop was requested from inside at 15:41:46 UTC on 2026-11-28. The personal runs on 2026-11-30 used container 63320827 (`ssh5.vast.ai:38695`): same GPU model, NV12 and CPU quota, but GPU 0 on NUMA node 0 (CPU affinity 0-31,64-95) and GPU 1 on NUMA node 1; its stop was confirmed in the Vast console. Stop, do not destroy, after downloading |
 | Local Windows workspace | Editor and git | Write/review code and notes; retain downloaded results |
 
 The rented GPUs are allocated exclusively, but the entire host CPU/resources are not reserved. Keep `--condition shared` for the existing measurements and repeat timing experiments against their own baselines. P2P is enabled by default; disabling it is only a command-local comparison experiment.
