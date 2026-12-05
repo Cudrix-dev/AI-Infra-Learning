@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380">
+<rect width="960" height="380" rx="12" fill="#fcfcfb"/>
+<text x="8.0" y="38.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" fill="#0b0b0b" text-anchor="start" font-weight="600">Requests still running</text>
+<line x1="58.0" y1="318.0" x2="456.0" y2="318.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="50.0" y="322.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">0</text>
+<line x1="58.0" y1="253.0" x2="456.0" y2="253.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="50.0" y="257.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">50</text>
+<line x1="58.0" y1="188.0" x2="456.0" y2="188.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="50.0" y="192.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">100</text>
+<line x1="58.0" y1="123.0" x2="456.0" y2="123.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="50.0" y="127.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">150</text>
+<line x1="58.0" y1="58.0" x2="456.0" y2="58.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="50.0" y="62.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">200</text>
+<text x="58.0" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">0</text>
+<text x="133.8" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">1</text>
+<text x="209.6" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">2</text>
+<text x="285.4" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">3</text>
+<text x="361.2" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">4</text>
+<text x="437.0" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">5</text>
+<line x1="58.0" y1="318.0" x2="456.0" y2="318.0" stroke="#8a8984" stroke-width="1"/>
+<text x="257.0" y="352.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52514e" text-anchor="middle" font-weight="normal">seconds since the batch started</text>
+<text transform="translate(14.0,188.0) rotate(-90)" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52514e" text-anchor="middle">running requests</text>
+<polyline points="58.0,318.0 77.0,26.8 95.9,65.8 114.9,93.1 133.8,125.6 152.8,152.9 171.7,168.5 190.7,194.5 209.6,216.6 228.6,233.5 247.5,254.3 266.5,281.6 285.4,298.5 304.4,303.7 323.3,303.7 342.3,311.5 361.2,311.5 380.2,312.8 399.1,312.8 418.1,312.8 437.0,312.8 456.0,312.8" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="58.0" cy="318.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="77.0" cy="26.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="95.9" cy="65.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="114.9" cy="93.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="133.8" cy="125.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="152.8" cy="152.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="171.7" cy="168.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="190.7" cy="194.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="209.6" cy="216.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="228.6" cy="233.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="247.5" cy="254.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="266.5" cy="281.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="285.4" cy="298.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="304.4" cy="303.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="323.3" cy="303.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="342.3" cy="311.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="361.2" cy="311.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="380.2" cy="312.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="399.1" cy="312.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="418.1" cy="312.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="437.0" cy="312.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="456.0" cy="312.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="488.0" y="38.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="13.5" fill="#0b0b0b" text-anchor="start" font-weight="600">Generated tokens per second</text>
+<line x1="538.0" y1="318.0" x2="936.0" y2="318.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="530.0" y="322.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">0</text>
+<line x1="538.0" y1="253.0" x2="936.0" y2="253.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="530.0" y="257.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">10k</text>
+<line x1="538.0" y1="188.0" x2="936.0" y2="188.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="530.0" y="192.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">20k</text>
+<line x1="538.0" y1="123.0" x2="936.0" y2="123.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="530.0" y="127.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">30k</text>
+<line x1="538.0" y1="58.0" x2="936.0" y2="58.0" stroke="#e6e5e1" stroke-width="1.0"/>
+<text x="530.0" y="62.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="end" font-weight="normal">40k</text>
+<text x="538.0" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">0</text>
+<text x="613.8" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">1</text>
+<text x="689.6" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">2</text>
+<text x="765.4" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">3</text>
+<text x="841.2" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">4</text>
+<text x="917.0" y="334.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" fill="#8a8984" text-anchor="middle" font-weight="normal">5</text>
+<line x1="538.0" y1="318.0" x2="936.0" y2="318.0" stroke="#8a8984" stroke-width="1"/>
+<text x="737.0" y="352.0" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52514e" text-anchor="middle" font-weight="normal">seconds since the batch started</text>
+<text transform="translate(494.0,188.0) rotate(-90)" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52514e" text-anchor="middle">tokens / s</text>
+<polyline points="538.0,195.2 557.0,31.8 575.9,31.1 594.9,44.0 613.8,76.8 632.8,83.1 651.7,93.3 670.7,121.4 689.6,150.7 708.6,174.9 727.5,215.7 746.5,260.7 765.4,279.9 784.4,286.5 803.3,296.1 822.3,302.9 841.2,304.4 860.2,305.9 879.1,305.9 898.1,305.9 917.0,305.9 936.0,308.5" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="538.0" cy="195.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="557.0" cy="31.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="575.9" cy="31.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="594.9" cy="44.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="613.8" cy="76.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="632.8" cy="83.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="651.7" cy="93.3" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="670.7" cy="121.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="689.6" cy="150.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="708.6" cy="174.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="727.5" cy="215.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="746.5" cy="260.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="765.4" cy="279.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="784.4" cy="286.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="803.3" cy="296.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="822.3" cy="302.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="841.2" cy="304.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="860.2" cy="305.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="879.1" cy="305.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="898.1" cy="305.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="917.0" cy="305.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="936.0" cy="308.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+</svg>

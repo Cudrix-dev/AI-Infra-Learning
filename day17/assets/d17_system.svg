@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 900" width="1100" height="900">
+<style>
+  text { font-family: Segoe UI, -apple-system, Helvetica, Arial, sans-serif; }
+  .ti { font-size: 17px; font-weight: 600; fill: #0b0b0b; }
+  .st { font-size: 12px; fill: #52514e; }
+  .sec { font-size: 11px; font-weight: 600; fill: #8a8984; letter-spacing: 0.06em; }
+  .ph { font-size: 13.5px; font-weight: 600; fill: #0b0b0b; }
+  .ps { font-size: 11px; fill: #8a8984; }
+  .h { font-size: 12px; font-weight: 600; fill: #0b0b0b; }
+  .b { font-size: 11px; fill: #52514e; }
+  .k { font-size: 9.5px; font-weight: 700; fill: #0b0b0b; letter-spacing: 0.05em; }
+  .lab { font-size: 10.5px; fill: #0b0b0b; }
+  .m { font-size: 10.5px; fill: #8a8984; }
+  .inner { fill: #ffffff; stroke: #c9c7c1; stroke-width: 1; }
+  .ar { stroke: #52514e; stroke-width: 1.5; fill: none; }
+</style>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#52514e"/>
+  </marker>
+</defs>
+<rect width="1100" height="900" rx="12" fill="#fcfcfb"/>
+
+<text x="20" y="32" class="ti">Day 17 system: each process, what it receives, what it does, what it hands on</text>
+<text x="20" y="52" class="st">IN = inputs · DOES = responsibilities · OUT = outputs. Numbers are from the pre-test core run [pre-test].</text>
+<text x="20" y="72" class="sec">RUNTIME · ONE vLLM ENGINE ON ONE GPU (EVERY GPU STAGE)</text>
+
+<!-- ============ (1) Bench process ============ -->
+<rect x="20" y="80" width="320" height="526" rx="10" fill="#eef4fc" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="34" y="102" class="ph">① Bench process (your process)</text>
+<text x="34" y="120" class="ps">serve_bench.py, graph_bench.py, … · vLLM venv</text>
+
+<rect x="36" y="136" width="288" height="216" rx="6" class="inner"/>
+<text x="46" y="155" class="h">AsyncLLM frontend (vLLM)</text>
+<text x="46" y="173" class="b"><tspan class="k">IN</tspan><tspan x="82">prompt token ids + SamplingParams</tspan></text>
+<text x="82" y="188" class="b">EngineCoreOutputs from ② (ZMQ)</text>
+<text x="46" y="206" class="b"><tspan class="k">DOES</tspan><tspan x="82">check params → EngineCoreRequest</tspan></text>
+<text x="82" y="221" class="b">n &gt; 1: n child requests (ParentRequest)</text>
+<text x="82" y="236" class="b">OutputProcessor: detokenize, build</text>
+<text x="82" y="251" class="b">log-prob objects and RequestOutputs,</text>
+<text x="82" y="266" class="b">one delta stream per request</text>
+<text x="46" y="284" class="b"><tspan class="k">OUT</tspan><tspan x="82">EngineCoreRequest → ② (ZMQ)</tspan></text>
+<text x="82" y="299" class="b">RequestOutput deltas → load generator</text>
+<text x="46" y="320" class="m">CPU: 0.68 at C = 256; 1.00 with logprobs = 1,</text>
+<text x="46" y="335" class="m">where tokens/s fell from 34,787 to 13,823</text>
+
+<rect x="36" y="412" width="288" height="146" rx="6" class="inner"/>
+<text x="46" y="431" class="h">Load generator (vllm_common.py)</text>
+<text x="46" y="449" class="b"><tspan class="k">IN</tspan><tspan x="82">C, Poisson rate, lengths, prompts</tspan></text>
+<text x="46" y="467" class="b"><tspan class="k">DOES</tspan><tspan x="82">closed / open / omission loops</tspan></text>
+<text x="82" y="482" class="b">timestamp every token on arrival</text>
+<text x="82" y="497" class="b">CPU per process; vLLM counters</text>
+<text x="46" y="515" class="b"><tspan class="k">OUT</tspan><tspan x="82">&lt;stage&gt;.log and &lt;stage&gt;.json:</tspan></text>
+<text x="82" y="530" class="b">TTFT, TPOT, ITL, tokens/s, CPU</text>
+<text x="46" y="548" class="m">the client clock: what a rollout worker sees</text>
+
+<!-- load generator <-> frontend -->
+<line x1="60" y1="412" x2="60" y2="356" class="ar" marker-end="url(#ah)"/>
+<text x="68" y="378" class="lab">generate(ids, params)</text>
+<line x1="300" y1="352" x2="300" y2="408" class="ar" marker-end="url(#ah)"/>
+<text x="292" y="396" class="lab" text-anchor="end">RequestOutput deltas</text>
+
+<!-- ============ (2) EngineCore process ============ -->
+<rect x="440" y="80" width="420" height="526" rx="10" fill="#fdf0ea" stroke="#eb6834" stroke-width="1.5"/>
+<text x="454" y="102" class="ph">② EngineCore process (child, VLLM::EngineCore)</text>
+<text x="454" y="120" class="ps">started by AsyncLLM; its busy loop runs one step after another</text>
+
+<rect x="456" y="136" width="388" height="56" rx="6" class="inner"/>
+<text x="466" y="155" class="h">Input thread (process_input_sockets)</text>
+<text x="466" y="174" class="b"><tspan class="k">DOES</tspan><tspan x="502">decode request bytes → input queue of the busy loop</tspan></text>
+
+<rect x="456" y="208" width="236" height="152" rx="6" class="inner"/>
+<text x="466" y="227" class="h">Scheduler (schedule)</text>
+<text x="466" y="245" class="b"><tspan class="k">IN</tspan><tspan x="502">new, waiting, running requests;</tspan></text>
+<text x="502" y="260" class="b">free blocks</text>
+<text x="466" y="278" class="b"><tspan class="k">DOES</tspan><tspan x="502">2,048 tokens and ≤ 256 seqs</tspan></text>
+<text x="502" y="293" class="b">running first, then waiting</text>
+<text x="502" y="308" class="b">chunked prefill; prefix hits</text>
+<text x="502" y="323" class="b">no blocks: preempt the newest</text>
+<text x="466" y="341" class="b"><tspan class="k">OUT</tspan><tspan x="502">tokens per request, block tables</tspan></text>
+
+<rect x="708" y="208" width="136" height="152" rx="6" class="inner"/>
+<text x="718" y="227" class="h">KV cache manager</text>
+<text x="718" y="245" class="b">16-token blocks</text>
+<text x="718" y="260" class="b">ref counts</text>
+<text x="718" y="275" class="b">hash chain → block</text>
+<text x="718" y="290" class="b">free queue: unhashed</text>
+<text x="718" y="305" class="b">front, hashed back</text>
+<text x="718" y="323" class="b">allocate · free ·</text>
+<text x="718" y="338" class="b">lookup → block ids</text>
+
+<rect x="456" y="376" width="388" height="130" rx="6" class="inner"/>
+<text x="466" y="395" class="h">Model runner (GPU worker; in this process with 1 GPU)</text>
+<text x="466" y="413" class="b"><tspan class="k">IN</tspan><tspan x="502">the scheduler's output for this step</tspan></text>
+<text x="466" y="431" class="b"><tspan class="k">DOES</tspan><tspan x="502">copy ids, positions, slot mapping, block tables into</tspan></text>
+<text x="502" y="446" class="b">fixed buffers; pad to a captured size, replay the FULL</text>
+<text x="502" y="461" class="b">(pure decode) or PIECEWISE graph, else run eager;</text>
+<text x="502" y="476" class="b">sample; with speculation: proposer + rejection sampler</text>
+<text x="466" y="494" class="b"><tspan class="k">OUT</tspan><tspan x="502">token ids, log-probs → update_from_output → outputs</tspan></text>
+
+<rect x="456" y="522" width="388" height="56" rx="6" class="inner"/>
+<text x="466" y="541" class="h">Output thread (process_output_sockets)</text>
+<text x="466" y="560" class="b"><tspan class="k">DOES</tspan><tspan x="502">EngineCoreOutputs (tokens, log-probs, finish) → ZMQ</tspan></text>
+<text x="456" y="596" class="m">async scheduling: step N + 1 is scheduled while step N runs on the GPU</text>
+
+<!-- inside the EngineCore -->
+<line x1="574" y1="192" x2="574" y2="206" class="ar" marker-end="url(#ah)"/>
+<line x1="694" y1="284" x2="706" y2="284" class="ar" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<line x1="574" y1="360" x2="574" y2="374" class="ar" marker-end="url(#ah)"/>
+<line x1="650" y1="506" x2="650" y2="520" class="ar" marker-end="url(#ah)"/>
+
+<!-- frontend <-> EngineCore -->
+<line x1="324" y1="164" x2="454" y2="164" class="ar" marker-end="url(#ah)"/>
+<text x="390" y="156" class="lab" text-anchor="middle">EngineCoreRequest</text>
+<text x="390" y="179" class="m" text-anchor="middle">ZMQ, msgpack</text>
+<polyline points="456,550 390,550 390,320 326,320" class="ar" marker-end="url(#ah)"/>
+<rect x="344" y="424" width="92" height="34" rx="4" fill="#fcfcfb"/>
+<text x="390" y="438" class="lab" text-anchor="middle">EngineCoreOutputs</text>
+<text x="390" y="452" class="m" text-anchor="middle">ZMQ</text>
+
+<!-- ============ (3) GPU ============ -->
+<rect x="900" y="80" width="180" height="526" rx="10" fill="#e9f7f1" stroke="#1baf7a" stroke-width="1.5"/>
+<text x="914" y="102" class="ph">③ GPU memory</text>
+<text x="914" y="120" class="ps">A100 80GB PCIe, 0.80 used</text>
+
+<rect x="916" y="136" width="148" height="56" rx="6" class="inner"/>
+<text x="926" y="155" class="h">Weights</text>
+<text x="926" y="174" class="b">BF16 · 0.92 GiB</text>
+
+<rect x="916" y="208" width="148" height="152" rx="6" class="inner"/>
+<text x="926" y="227" class="h">KV pool</text>
+<text x="926" y="245" class="b">335,667 blocks</text>
+<text x="926" y="260" class="b">× 16 tokens = 61.5 GiB</text>
+<text x="926" y="275" class="b">12,288 B per token</text>
+<text x="926" y="293" class="b">read and written</text>
+<text x="926" y="308" class="b">through block tables</text>
+
+<rect x="916" y="376" width="148" height="72" rx="6" class="inner"/>
+<text x="926" y="395" class="h">CUDA graphs</text>
+<text x="926" y="413" class="b">51 capture sizes</text>
+<text x="926" y="428" class="b">≈ 0.3 GiB</text>
+
+<rect x="916" y="464" width="148" height="56" rx="6" class="inner"/>
+<text x="926" y="483" class="h">Activations</text>
+<text x="926" y="502" class="b">workspace of one step</text>
+
+<line x1="846" y1="284" x2="912" y2="284" class="ar" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<line x1="846" y1="440" x2="912" y2="440" class="ar" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<text x="878" y="458" class="m" text-anchor="middle">kernels</text>
+
+<!-- ============ CPU side ============ -->
+<text x="20" y="642" class="sec">CPU SIDE · SHORT PROCESSES STARTED ONE AFTER ANOTHER BY THE RUNNER</text>
+
+<!-- bench JSON -> analysis -->
+<polyline points="180,558 180,622 650,622 650,650" class="ar" marker-end="url(#ah)"/>
+<rect x="240" y="613" width="76" height="17" rx="3" fill="#fcfcfb"/>
+<text x="278" y="625" class="lab" text-anchor="middle">&lt;stage&gt;.json</text>
+
+<rect x="20" y="652" width="320" height="200" rx="10" fill="#f0eefc" stroke="#6250d6" stroke-width="1.5"/>
+<text x="34" y="674" class="ph">④ Simulator</text>
+<text x="34" y="692" class="ps">check_sched.py · sim.py · project venv</text>
+<text x="34" y="714" class="b"><tspan class="k">IN</tspan><tspan x="72">my_sched.py (TODO 1–3) or sched_ref.py</tspan></text>
+<text x="72" y="729" class="b">step cost: round numbers or calib.json</text>
+<text x="72" y="744" class="b">measured &lt;stage&gt;.json for the gap table</text>
+<text x="34" y="762" class="b"><tspan class="k">DOES</tspan><tspan x="72">②'s scheduler and block pool, modelled</tspan></text>
+<text x="72" y="777" class="b">on a simulated clock (run_engine)</text>
+<text x="72" y="792" class="b">16 checks, 8 planted bugs; Exp 2–9 replayed</text>
+<text x="34" y="810" class="b"><tspan class="k">OUT</tspan><tspan x="72">CHECK / VERDICT lines, sim_*.json,</tspan></text>
+<text x="72" y="825" class="b">GAP lines: simulated / measured</text>
+
+<rect x="440" y="652" width="420" height="200" rx="10" fill="#f0eefc" stroke="#6250d6" stroke-width="1.5"/>
+<text x="454" y="674" class="ph">⑤ Analysis</text>
+<text x="454" y="692" class="ps">calibrate · roofline · tp_predict · summarize · make_figures</text>
+<text x="454" y="714" class="b"><tspan class="k">IN</tspan><tspan x="492">graph_default.json, serve.json, every &lt;stage&gt;.json</tspan></text>
+<text x="454" y="732" class="b"><tspan class="k">DOES</tspan><tspan x="492">calibrate: decode step table + µs per prompt token</tspan></text>
+<text x="492" y="747" class="b">roofline (on ③, vLLM venv): copy, GEMM peak, bounds</text>
+<text x="492" y="762" class="b">tp_predict: TP = 2 vs two replicas [derived]</text>
+<text x="492" y="777" class="b">summarize, make_figures: tables and SVGs</text>
+<text x="454" y="795" class="b"><tspan class="k">OUT</tspan><tspan x="492">calib.json → ④, roofline.json, tp_predict.json,</tspan></text>
+<text x="492" y="810" class="b">summary.md, figures/</text>
+
+<line x1="440" y1="800" x2="344" y2="800" class="ar" marker-end="url(#ah)"/>
+<text x="392" y="792" class="lab" text-anchor="middle">calib.json</text>
+
+<rect x="900" y="652" width="180" height="200" rx="10" fill="#f0eefc" stroke="#6250d6" stroke-width="1.5"/>
+<text x="914" y="674" class="ph">⑥ Runner</text>
+<text x="914" y="692" class="ps">run_server_once.sh (bash)</text>
+<text x="914" y="714" class="b"><tspan class="k">DOES</tspan></text>
+<text x="914" y="730" class="b">starts ①, ④, ⑤ stage by stage</text>
+<text x="914" y="745" class="b">one engine at a time</text>
+<text x="914" y="760" class="b">waits for an idle GPU</text>
+<text x="914" y="775" class="b">checks every final line</text>
+<text x="914" y="795" class="b"><tspan class="k">OUT</tspan></text>
+<text x="914" y="811" class="b">session dir, SHA256SUMS,</text>
+<text x="914" y="826" class="b">.tar.gz + .sha256</text>
+
+<text x="20" y="880" class="m">Solid arrow: data handed on. Dashed arrow: block ids address the GPU's KV pool. With one GPU the model runner runs inside ② (no separate worker process).</text>
+</svg>
