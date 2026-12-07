@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 740" width="1100" height="740">
+<style>
+  text { font-family: Segoe UI, -apple-system, Helvetica, Arial, sans-serif; }
+  .ti { font-size: 17px; font-weight: 600; fill: #0b0b0b; }
+  .st { font-size: 12px; fill: #52514e; }
+  .sec { font-size: 11px; font-weight: 600; fill: #8a8984; letter-spacing: 0.06em; }
+  .ph { font-size: 13.5px; font-weight: 600; fill: #0b0b0b; }
+  .ps { font-size: 11px; fill: #8a8984; }
+  .h { font-size: 12px; font-weight: 600; fill: #0b0b0b; }
+  .b { font-size: 11px; fill: #52514e; }
+  .k { font-size: 9.5px; font-weight: 700; fill: #0b0b0b; letter-spacing: 0.05em; }
+  .lab { font-size: 10.5px; fill: #0b0b0b; }
+  .m { font-size: 10.5px; fill: #8a8984; }
+  .num { font-size: 10px; font-weight: 700; fill: #ffffff; }
+  .bar { font-size: 11px; font-weight: 600; fill: #ffffff; }
+  .inner { fill: #ffffff; stroke: #c9c7c1; stroke-width: 1; }
+  .ar { stroke: #52514e; stroke-width: 1.5; fill: none; }
+</style>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#52514e"/>
+  </marker>
+  <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#7a4fc4"/>
+  </marker>
+</defs>
+<rect width="1100" height="740" rx="12" fill="#fcfcfb"/>
+
+<text x="20" y="32" class="ti">Day 18 system: one verl GRPO step on one GPU, and where the trace hook reads it</text>
+<text x="20" y="52" class="st">IN = inputs · DOES = responsibilities · OUT = outputs. Times are steps 2–3 of the traced core run [pre-test].</text>
+<text x="20" y="74" class="sec">RUNTIME · ONE RAY JOB ON ONE A100, PINNED TO CPUS 0–15 (taskset)</text>
+
+<!-- ============ (1) Driver ============ -->
+<rect x="20" y="86" width="290" height="470" rx="10" fill="#eef4fc" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="34" y="108" class="ph">① Driver: TaskRunnerV1 (Ray actor)</text>
+<text x="34" y="126" class="ps">single controller · main_ppo.py:115 · holds no model</text>
+
+<rect x="36" y="138" width="258" height="270" rx="6" class="inner"/>
+<text x="46" y="157" class="h">_step_once (trainer_base.py:630)</text>
+
+<circle cx="54" cy="179" r="8" fill="#2a78d6"/><text x="54" y="182.5" class="num" text-anchor="middle">1</text>
+<text x="68" y="183" class="h">gen</text><text x="284" y="183" class="lab" text-anchor="end">2.07 s</text>
+<text x="68" y="198" class="b">→ ② vLLM; ③ scores inside this phase</text>
+
+<circle cx="54" cy="217" r="8" fill="#2a78d6"/><text x="54" y="220.5" class="num" text-anchor="middle">2</text>
+<text x="68" y="221" class="h">old_log_prob</text><text x="284" y="221" class="lab" text-anchor="end">0.69–0.87 s</text>
+<text x="68" y="236" class="b">→ ② actor: log π_old, no grad</text>
+
+<circle cx="54" cy="255" r="8" fill="#2a78d6"/><text x="54" y="258.5" class="num" text-anchor="middle">3</text>
+<text x="68" y="259" class="h">ref</text><text x="284" y="259" class="lab" text-anchor="end">0.67–0.99 s</text>
+<text x="68" y="274" class="b">→ ② reference: log π_ref, no grad</text>
+
+<circle cx="54" cy="293" r="8" fill="#2a78d6"/><text x="54" y="296.5" class="num" text-anchor="middle">4</text>
+<text x="68" y="297" class="h">adv</text><text x="284" y="297" class="lab" text-anchor="end">0.08 s</text>
+<text x="68" y="312" class="b">here: GRPO A and w = π_old / μ</text>
+
+<circle cx="54" cy="331" r="8" fill="#2a78d6"/><text x="54" y="334.5" class="num" text-anchor="middle">5</text>
+<text x="68" y="335" class="h">update_actor</text><text x="284" y="335" class="lab" text-anchor="end">1.33–1.51 s</text>
+<text x="68" y="350" class="b">→ ② actor: 2 mini-batches, 2 steps</text>
+
+<circle cx="54" cy="369" r="8" fill="#2a78d6"/><text x="54" y="372.5" class="num" text-anchor="middle">6</text>
+<text x="68" y="373" class="h">update_weights</text><text x="284" y="373" class="lab" text-anchor="end">0.33 s</text>
+<text x="68" y="388" class="b">→ ② vLLM wakes with the new weights</text>
+
+<rect x="36" y="420" width="258" height="122" rx="6" class="inner"/>
+<text x="46" y="439" class="h">This run's batch</text>
+<text x="46" y="457" class="b">8 prompts × n 4 = 32 rows per step</text>
+<text x="46" y="472" class="b">ppo_mini_batch_size 4 prompts = 16 rows</text>
+<text x="46" y="487" class="b">→ 2 optimizer steps (ppo_epochs 1)</text>
+<text x="46" y="502" class="b">dynamic batch size: 1 loss call per</text>
+<text x="46" y="517" class="b">mini-batch (≤ 16,384 tokens)</text>
+<text x="46" y="533" class="m">token-mean · KL loss k3, 0.001 · TIS at 2</text>
+
+<!-- driver <-> worker group -->
+<path d="M311,246 L347,246" class="ar" marker-end="url(#ah)"/>
+<text x="329" y="240" class="m" text-anchor="middle">call</text>
+<path d="M347,276 L311,276" class="ar" marker-end="url(#ah)"/>
+<text x="329" y="292" class="m" text-anchor="middle">result</text>
+
+<!-- ============ (2) Worker group ============ -->
+<rect x="350" y="86" width="430" height="470" rx="10" fill="#eef8f1" stroke="#2e9e5b" stroke-width="1.5"/>
+<text x="364" y="108" class="ph">② Worker group: 1 worker on GPU 0 (colocated)</text>
+<text x="364" y="126" class="ps">actor, rollout and reference in one process; they take turns on the GPU</text>
+
+<rect x="366" y="138" width="398" height="112" rx="6" class="inner"/>
+<text x="376" y="157" class="h">vLLM 0.34.0 rollout engine</text>
+<text x="376" y="175" class="b"><tspan class="k">IN</tspan><tspan x="412">prompts; n 4, T 0.7, top_p 1, top_k off</tspan></text>
+<text x="376" y="193" class="b"><tspan class="k">DOES</tspan><tspan x="412">sample; logprobs_mode = processed_logprobs</tspan></text>
+<text x="412" y="208" class="b">sleeps (weights and KV cache freed) while the actor trains</text>
+<text x="376" y="226" class="b"><tspan class="k">OUT</tspan><tspan x="412">responses; rollout_log_probs = μ</tspan></text>
+<text x="376" y="242" class="m">gen phase: 2.07 s for 32 responses of about 300 tokens</text>
+
+<path d="M500,282 L500,253" class="ar" marker-end="url(#ah)"/>
+<text x="510" y="272" class="lab">step 6, update_weights: the new weights go to vLLM</text>
+
+<rect x="366" y="286" width="398" height="150" rx="6" class="inner"/>
+<text x="376" y="305" class="h">FSDP actor (π_θ)</text>
+<text x="376" y="323" class="b"><tspan class="k">IN</tspan><tspan x="412">the batch from ④ as nested tensors (no padding)</tspan></text>
+<text x="376" y="341" class="b"><tspan class="k">DOES</tspan><tspan x="412">old_log_prob: log π_old once per batch, at T, no grad</tspan></text>
+<text x="412" y="356" class="b">update_actor, per mini-batch: forward → ppo_loss</text>
+<text x="412" y="371" class="b">(losses.py:57) → backward → AdamW step</text>
+<text x="376" y="389" class="b"><tspan class="k">OUT</tspan><tspan x="412">old_log_probs; new weights; actor/* metrics</tspan></text>
+<text x="376" y="410" class="m">first mini-batch: r = π_θ / π_old = 1 exactly; second: r moves</text>
+<text x="376" y="425" class="m">peak memory 9.2–9.9 GB (fused log-prob kernels, no full logits)</text>
+
+<rect x="366" y="448" width="398" height="92" rx="6" class="inner"/>
+<text x="376" y="467" class="h">Reference (π_ref, frozen)</text>
+<text x="376" y="485" class="b"><tspan class="k">IN</tspan><tspan x="412">the same batch</tspan></text>
+<text x="376" y="503" class="b"><tspan class="k">DOES</tspan><tspan x="412">log π_ref of every response token, no grad</tspan></text>
+<text x="376" y="521" class="b"><tspan class="k">OUT</tspan><tspan x="412">ref_log_prob → the KL loss term (k3)</tspan></text>
+
+<!-- ============ (3) Reward loop ============ -->
+<rect x="810" y="86" width="270" height="116" rx="10" fill="#fdf3e8" stroke="#d9822b" stroke-width="1.5"/>
+<text x="824" y="108" class="ph">③ Reward loop workers</text>
+<text x="824" y="127" class="b"><tspan class="k">IN</tspan><tspan x="862">decoded responses, answers</tspan></text>
+<text x="824" y="145" class="b"><tspan class="k">DOES</tspan><tspan x="862">reward_flexible.py: verl's</tspan></text>
+<text x="862" y="160" class="b">GSM8K scorer, flexible mode</text>
+<text x="824" y="178" class="b"><tspan class="k">OUT</tspan><tspan x="862">rm_scores, one per response</tspan></text>
+<text x="824" y="194" class="m">runs inside gen: no reward timer</text>
+
+<path d="M781,170 L808,150" class="ar" marker-end="url(#ah)"/>
+<path d="M945,203 L945,218" class="ar" marker-end="url(#ah)"/>
+
+<!-- ============ (4) TransferQueue ============ -->
+<rect x="810" y="220" width="270" height="108" rx="10" fill="#f3f2ef" stroke="#8a8984" stroke-width="1.5"/>
+<text x="824" y="242" class="ph">④ TransferQueue (2 storage units)</text>
+<text x="824" y="261" class="b"><tspan class="k">IN</tspan><tspan x="862">every phase's fields, by key</tspan></text>
+<text x="824" y="279" class="b"><tspan class="k">DOES</tspan><tspan x="862">store rows; hand each consumer</tspan></text>
+<text x="862" y="294" class="b">the fields it asks for</text>
+<text x="824" y="312" class="b"><tspan class="k">OUT</tspan><tspan x="862">handles (KVBatchMeta) to ①, tensors to ②</tspan></text>
+
+<path d="M808,300 L783,330" class="ar" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+<!-- ============ (5) Trace hook ============ -->
+<rect x="810" y="344" width="270" height="212" rx="10" fill="#f4effb" stroke="#7a4fc4" stroke-width="1.5"/>
+<text x="824" y="366" class="ph">⑤ Trace hook (observe only)</text>
+<text x="824" y="384" class="ps">hook/verl_trace.py, loaded by sitecustomize</text>
+<text x="824" y="404" class="b"><tspan class="k">IN</tspan><tspan x="862">verl's policy-loss and GRPO</tspan></text>
+<text x="862" y="419" class="b">calls in every Ray worker</text>
+<text x="824" y="437" class="b"><tspan class="k">DOES</tspan><tspan x="862">recompute them with ppo_ref</tspan></text>
+<text x="862" y="452" class="b">or my_ppo on the same tensors;</text>
+<text x="862" y="467" class="b">record r, w and the batch keys</text>
+<text x="824" y="485" class="b"><tspan class="k">OUT</tspan><tspan x="862">trace/*.jsonl →</tspan></text>
+<text x="862" y="500" class="b">read_verl_trace.py (6 checks)</text>
+<text x="824" y="522" class="m">pg_loss verl vs yours: 0.0 on 6 calls</text>
+<text x="824" y="538" class="m">verl's w = min(π_old / μ, 2) to 1.2e-07</text>
+
+<path d="M766,396 L808,430" stroke="#7a4fc4" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ahp)"/>
+
+<!-- ============ timeline ============ -->
+<text x="20" y="592" class="sec">ONE STEP IN SECONDS (STEP 3 OF THE CORE RUN; STEP 1 TOOK 25.9 S WITH ONE-TIME START-UP)</text>
+<!-- scale: 175 px per second, from x = 40 -->
+<rect x="40" y="604" width="362" height="34" fill="#2a78d6"/>
+<text x="221" y="625" class="bar" text-anchor="middle">1 gen 2.07</text>
+<rect x="402" y="604" width="120" height="34" fill="#e8762b"/>
+<text x="462" y="625" class="bar" text-anchor="middle">2 old_log_prob 0.69</text>
+<rect x="522" y="604" width="174" height="34" fill="#1f9e8a"/>
+<text x="609" y="625" class="bar" text-anchor="middle">3 ref 0.99</text>
+<rect x="696" y="604" width="15" height="34" fill="#c9a227"/>
+<rect x="711" y="604" width="232" height="34" fill="#d65a96"/>
+<text x="827" y="625" class="bar" text-anchor="middle">5 update_actor 1.33</text>
+<rect x="943" y="604" width="57" height="34" fill="#2e9e5b"/>
+<text x="971" y="625" class="bar" text-anchor="middle">6 0.33</text>
+<path d="M703,640 L703,654" stroke="#52514e" stroke-width="1"/>
+<text x="703" y="667" class="lab" text-anchor="middle">4 adv 0.09</text>
+<text x="1000" y="667" class="lab" text-anchor="end">step 5.50 s</text>
+<text x="40" y="667" class="m">phases 1–5 are timed inside _step_once, 6 after it</text>
+
+<text x="20" y="704" class="st">Keep apart: r = π_θ / π_old (the PPO ratio, clipped, carries the gradient) and w = π_old / μ (the rollout correction, detached, fixed per batch).</text>
+<text x="20" y="724" class="st">μ comes from vLLM and π_old from the FSDP actor: same weights, two programs (kernels, batches), so w spreads while r starts at exactly 1.</text>
+</svg>
